@@ -1,0 +1,6 @@
+---
+# meta file for kasm
+dependencies:
+  - traefik
+
+# vim: ft=yaml.ansible:

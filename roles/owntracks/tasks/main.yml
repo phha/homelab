@@ -1,0 +1,41 @@
+---
+# task file for owntracks
+
+- name: Data directory
+  file:
+    path: "{{ item }}"
+    state: directory
+  loop:
+    - "{{ owntracks_data_directory }}/otrecorder/store"
+
+- name: Compose
+  community.docker.docker_compose_v2:
+    project_name: "{{ owntracks_project_name }}"
+    pull: "{{ 'always' if 'upgrade' in ansible_run_tags else 'missing' }}"
+    definition:
+      networks:
+        traefik_public:
+          external: true
+        mqtt:
+          external: true
+      services:
+        otrecorder:
+          container_name: "{{ otrecorder_container_name }}"
+          image: "{{ otrecorder_container_image }}"
+          restart: "{{ otrecorder_restart_policy }}"
+          environment:
+            - "TZ={{ timezone }}"
+            - "OTR_HOST=mosquitto"
+          volumes:
+            - "{{ owntracks_data_directory }}/otrecorder/store:/store"
+          labels:
+            - "traefik.enable={{ otrecorder_expose }}"
+            - "traefik.http.routers.otrecorder.tls=true"
+            - "traefik.http.routers.otrecorder.rule={{ otrecorder_traefik_rule }}"
+            - "traefik.http.routers.otrecorder.middlewares=fauth@file"
+            - "traefik.http.services.otrecorder.loadbalancer.server.port=8083"
+          networks:
+            - traefik_public
+            - mqtt
+
+# vim: ft=yaml.ansible:

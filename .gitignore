@@ -1,0 +1,4 @@
+*.retry
+credentials
+inventory
+.DS_Store

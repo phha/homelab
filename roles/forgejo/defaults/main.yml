@@ -1,0 +1,54 @@
+---
+# defaults file for forgejo
+
+forgejo_project_name: forgejo
+forgejo_container_name: forgejo
+# Official image location, see:
+# https://forgejo.org/docs/v15.0/admin/installation/docker/
+# If codeberg.org cannot be accessed, use the mirror instead:
+#   data.forgejo.org/forgejo/forgejo:15
+forgejo_container_image: "codeberg.org/forgejo/forgejo:15"
+
+# List of subdomains (<host>.{{ domain }}) under which Forgejo should be
+# reachable. The first entry is the canonical one (used for ROOT_URL and
+# SSH clone URLs), all others are additional aliases routed to the same
+# container by Traefik. TLS works for all of them via the wildcard
+# certificate for *.{{ domain }}.
+forgejo_hosts:
+  - forgejo
+  - git
+forgejo_traefik_rule: >-
+  {{ forgejo_hosts | map('regex_replace', '^(.+)$',
+     'Host(`\1.' ~ domain ~ '`)') | join(' || ') }}
+
+forgejo_expose: "true"
+forgejo_data_directory: "{{ base_data_directory }}/forgejo"
+forgejo_log_directory: "{{ base_runtime_directory }}/forgejo/log"
+forgejo_restart_policy: unless-stopped
+forgejo_secret_key: "{{ lookup('password', 'credentials/forgejo/secret_key length=64') }}"
+forgejo_uid: "5451"
+forgejo_gid: "5451"
+forgejo_app_name: "Forgejo: Beyond coding. We forge."
+forgejo_run_mode: prod
+forgejo_domain: "{{ forgejo_hosts | first }}.{{ domain }}"
+forgejo_ssh_domain: "{{ forgejo_hosts | first }}.{{ domain }}"
+forgejo_root_url: "https://{{ forgejo_hosts | first }}.{{ domain }}"
+forgejo_ssh_port: "1222"
+forgejo_lfs: "false"
+forgejo_disable_registration: "true"
+forgejo_require_signin: "true"
+# All configuration is provided via FORGEJO__* environment variables, so
+# skip the interactive install page. Forgejo initializes the SQLite
+# database automatically on first start; the admin user below is created
+# by the role itself.
+forgejo_install_lock: "true"
+forgejo_admin_username: admin
+forgejo_admin_email: "{{ forgejo_admin_username }}@{{ domain }}"
+forgejo_admin_password: >-
+  {{ lookup('password',
+     'credentials/forgejo/admin_password length=24') }}
+# Reverse proxy (Traefik) sits on the traefik_public network.
+# Per the v15 security note, do not leave this at the default '*'.
+forgejo_trusted_proxies: "{{ traefik_public_subnet | default('10.0.2.0/24') }}"
+
+# vim: ft=yaml.ansible:

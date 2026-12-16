@@ -1,0 +1,48 @@
+---
+# task file for duplicati
+
+- name: directories
+  file:
+    path: "{{ item }}"
+    state: directory
+  loop:
+    - "{{ base_data_directory }}"
+    - "{{ duplicati_data_directory }}"
+    - "{{ duplicati_backups_directory }}"
+    - "{{ duplicati_restore_directory }}"
+    - "{{ duplicati_temporary_directory }}"
+    - "{{ db_backups_directory }}"
+
+- name: compose
+  community.docker.docker_compose_v2:
+    project_name: "{{ duplicati_project_name }}"
+    pull: "{{ 'always' if 'upgrade' in ansible_run_tags else 'missing' }}"
+    definition:
+      networks:
+        traefik_public:
+          external: true
+        mail:
+          external: true
+      services:
+        duplicati:
+          container_name: "{{ duplicati_container_name }}"
+          image: "{{ duplicati_container_image }}"
+          restart: "{{ duplicati_restart_policy }}"
+          environment:
+            - "TZ={{ timezone }}"
+            - "PUID={{ duplicati_pid }}"
+            - "PGID={{ duplicati_gid }}"
+            - "DUPLICATI__WEBSERVICE_PASSWORD={{ duplicati_password }}"
+            - "CUSTOMSQLITEOPTIONS_DUPLICATI=temp_store=FILE"
+          volumes: "{{ duplicati_all_volumes }}"
+          labels:
+            - "traefik.enable={{ duplicati_expose }}"
+            - "traefik.http.routers.duplicati.tls=true"
+            - "traefik.http.routers.duplicati.rule={{ duplicati_traefik_rule }}"
+            - "traefik.http.routers.duplicati.middlewares=fauth@file"
+            - "traefik.http.services.duplicati.loadbalancer.server.port=8200"
+          networks:
+            - traefik_public
+            - mail
+
+# vim: ft=yaml.ansible:

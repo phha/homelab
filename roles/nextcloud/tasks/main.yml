@@ -1,0 +1,135 @@
+---
+# task file for nextcloud
+
+- name: data directories
+  file:
+    path: "{{ item }}"
+    state: directory
+    owner: www-data
+    group: www-data
+  loop:
+    - "{{ nextcloud_runtime_directory }}/html"
+    - "{{ nextcloud_data_directory }}/apps"
+    - "{{ nextcloud_data_directory }}/config"
+    - "{{ nextcloud_storage_directory }}"
+
+- name: db and redis directories
+  file:
+    path: "{{ item }}"
+    state: directory
+  loop:
+    - "{{ nextcloud_runtime_directory }}/db"
+    - "{{ nextcloud_runtime_directory }}/redis"
+
+- name: db backup
+  include_role:
+    name: mysql_backup
+    public: true
+  vars:
+    mysql_backup_password: "{{ nextcloud_mysql_root_password }}"
+    mysql_backup_compose: true
+
+- name: compose
+  community.docker.docker_compose_v2:
+    project_name: "{{ nextcloud_project_name }}"
+    pull: "{{ 'always' if 'upgrade' in ansible_run_tags else 'missing' }}"
+    definition:
+      networks:
+        nextcloud:
+          name: nextcloud
+          driver: overlay
+          internal: true
+          attachable: true
+        mail:
+          external: true
+        traefik_public:
+          external: true
+      services:
+        db:
+          container_name: "{{ nextcloud_container_name }}_db"
+          image: "{{ nextcloud_db_container_image }}"
+          restart: "{{ nextcloud_db_restart_policy }}"
+          environment:
+            - "TZ={{ timezone }}"
+            - "MYSQL_HOST={{ nextcloud_container_name }}_db"
+            - "MYSQL_ROOT_PASSWORD={{ nextcloud_mysql_root_password }}"
+            - "MYSQL_DATABASE=nextcloud"
+            - "MYSQL_USER=nextcloud"
+            - "MYSQL_PASSWORD={{ nextcloud_mysql_password }}"
+            # - "MARIADB_AUTO_UPGRADE=1"
+          volumes:
+            - "{{ nextcloud_runtime_directory }}/db:/var/lib/mysql"
+          networks:
+            - nextcloud
+        redis:
+          container_name: "{{ nextcloud_container_name }}_redis"
+          image: "{{ nextcloud_redis_container_image }}"
+          restart: "{{ nextcloud_redis_restart_policy }}"
+          volumes:
+            - "{{ nextcloud_runtime_directory }}/redis:/data"
+          networks:
+            - nextcloud
+        nextcloud:
+          container_name: "{{ nextcloud_container_name }}"
+          image: "{{ nextcloud_container_image }}"
+          restart: "{{ nextcloud_restart_policy }}"
+          environment:
+            - "TZ={{ timezone }}"
+            - "NEXTCLOUD_ADMIN_USER={{ nextcloud_admin_user }}"
+            - "NEXTCLOUD_ADMIN_PASSWORD={{ nextcloud_admin_pass }}"
+            - "NEXTCLOUD_TRUSTED_DOMAINS=nextcloud.{{ domain }} localhost"
+            - "MYSQL_HOST={{ nextcloud_container_name }}_db"
+            - "MYSQL_ROOT_PASSWORD={{ nextcloud_mysql_root_password }}"
+            - "MYSQL_DATABASE=nextcloud"
+            - "MYSQL_USER=nextcloud"
+            - "MYSQL_PASSWORD={{ nextcloud_mysql_password }}"
+            - "REDIS_HOST_PASSWORD=foo"
+          volumes: "{{ nextcloud_all_volumes }}"
+          labels:
+            - "traefik.enable={{ nextcloud_expose }}"
+            - "traefik.http.routers.nextcloud.tls=true"
+            - "traefik.http.routers.nextcloud.rule={{ nextcloud_traefik_rule }}"
+            - "traefik.http.services.nextcloud.loadbalancer.server.port=80"
+            - "traefik.http.middlewares.nextcloud-wellknown.redirectregex.\
+              permanent=true"
+            - "traefik.http.middlewares.nextcloud-wellknown.redirectregex.regex=\
+              ^https://(.*)/\\.well-known/(card|cal)dav.*"
+            - "traefik.http.routers.nextcloud.middlewares=\
+              nextcloud-wellknown@docker"
+            - "traefik.http.middlewares.nextcloud-wellknown.redirectregex.\
+              replacement=https://$${1}/remote.php/dav/"
+          networks:
+            - traefik_public
+            - nextcloud
+            - mail
+        cron:
+          container_name: "{{ nextcloud_container_name }}_cron"
+          image: "{{ nextcloud_container_image }}"
+          restart: "{{ nextcloud_cron_restart_policy }}"
+          environment:
+            - "TZ={{ timezone }}"
+            - "NEXTCLOUD_ADMIN_USER={{ nextcloud_admin_user }}"
+            - "NEXTCLOUD_ADMIN_PASSWORD={{ nextcloud_admin_pass }}"
+            - "NEXTCLOUD_TRUSTED_DOMAINS=nextcloud.{{ domain }} localhost"
+            - "MYSQL_HOST={{ nextcloud_container_name }}_db"
+            - "MYSQL_ROOT_PASSWORD={{ nextcloud_mysql_root_password }}"
+            - "MYSQL_DATABASE=nextcloud"
+            - "MYSQL_USER=nextcloud"
+            - "MYSQL_PASSWORD={{ nextcloud_mysql_password }}"
+          volumes: "{{ nextcloud_all_volumes }}"
+          user: www-data
+          networks:
+            - nextcloud
+          entrypoint: |
+            bash -c 'bash -s <<EOF
+              trap "break;exit" SIGHUP SIGINT SIGTERM
+              while [ ! -f /var/www/html/config/config.php ]; do
+                sleep 1
+              done
+              while true; do
+                php -f /var/www/html/cron.php
+                sleep 15m
+              done
+            EOF'
+
+# vim: ft=yaml.ansible:

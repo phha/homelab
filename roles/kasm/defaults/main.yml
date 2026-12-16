@@ -1,0 +1,20 @@
+---
+kasm_project_name: kasm
+kasm_container_name: kasm
+kasm_container_image: lscr.io/linuxserver/kasm:latest
+kasm_restart_policy: unless-stopped
+kasm_expose: "true"
+kasm_traefik_rule: "Host(`kasm.{{ domain }}`)"
+kasm_wizard_traefik_rule: "Host(`kasm-wizard.{{ domain }}`)"
+kasm_data_directory: "{{ base_data_directory }}/kasm/data"
+kasm_profiles_directory: "{{ base_data_directory }}/kasm/profiles"
+kasm_extra_volumes: []
+kasm_basic_volumes:
+  - "{{ kasm_data_directory }}:/opt"
+  - "{{ kasm_profiles_directory }}:/profiles"
+  - "/dev/input:/dev/input"
+  - "/dev/dri:/dev/dri"
+  - "/run/udev/data:/run/udev/data"
+kasm_all_volumes: "{{ (kasm_basic_volumes + kasm_extra_volumes) | list }}"
+
+# vim: ft=yaml.ansible:

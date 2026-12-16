@@ -1,0 +1,13 @@
+---
+# defaults file for homeassistant
+
+homeassistant_project_name: smarthome
+homeassistant_container_name: homeassistant
+homeassistant_container_image: "homeassistant/home-assistant:latest"
+homeassistant_restart_policy: unless-stopped
+homeassistant_traefik_rule: "Host(`hass.{{ domain }}`)"
+homeassistant_expose: "true"
+homeassistant_data_directory: "{{ base_data_directory }}/homeassistant"
+homeassistant_extra_volumes: ""
+
+# vim: ft=yaml.ansible:

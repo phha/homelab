@@ -1,0 +1,41 @@
+---
+# task file for portainer
+
+- name: config directory
+  file:
+    path: "{{ portainer_data_directory }}/config"
+    state: directory
+
+- name: admin password
+  template:
+    src: admin-password.j2
+    dest: "{{ portainer_data_directory }}/admin-password"
+    mode: 0400
+
+- name: compose
+  community.docker.docker_compose_v2:
+    project_name: "{{ portainer_project_name }}"
+    pull: "{{ 'always' if 'upgrade' in ansible_run_tags else 'missing' }}"
+    definition:
+      networks:
+        traefik_public:
+          external: true
+      services:
+        portainer:
+          container_name: "{{ portainer_container_name }}"
+          image: "{{ portainer_container_image }}"
+          restart: "{{ portainer_restart_policy }}"
+          volumes:
+            - "{{ docker_socket_path }}:/var/run/docker.sock"
+            - "{{ portainer_data_directory }}/config:/data"
+            - "{{ portainer_data_directory }}/admin-password:/tmp/admin-password:ro"
+          labels:
+            - "traefik.enable={{ portainer_expose }}"
+            - "traefik.http.routers.portainer.tls=true"
+            - "traefik.http.routers.portainer.rule={{ portainer_traefik_rule }}"
+            - "traefik.http.services.portainer.loadbalancer.server.port=9000"
+          networks:
+            - traefik_public
+          command: "-H unix://{{ docker_socket_path }} --admin-password-file /tmp/admin-password"
+
+# vim: ft=yaml.ansible:

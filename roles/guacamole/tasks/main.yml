@@ -1,0 +1,34 @@
+---
+# task file for guacamole
+
+- name: data directory
+  file:
+    path: "{{ guacamole_data_directory }}"
+    state: directory
+
+- name: compose
+  community.docker.docker_compose_v2:
+    project_name: "{{ guacamole_project_name }}"
+    pull: "{{ 'always' if 'upgrade' in ansible_run_tags else 'missing' }}"
+    definition:
+      networks:
+        traefik_public:
+          external: true
+      services:
+        guacamole:
+          container_name: "{{ guacamole_container_name }}"
+          image: "{{ guacamole_container_image }}"
+          restart: "{{ guacamole_restart_policy }}"
+          environment:
+            - "TZ={{ timezone }}"
+          volumes:
+            - "{{ guacamole_data_directory }}:/config"
+          labels:
+            - "traefik.enable={{ guacamole_expose }}"
+            - "traefik.http.routers.guacamole.tls=true"
+            - "traefik.http.routers.guacamole.rule={{ guacamole_traefik_rule }}"
+            - "traefik.http.services.guacamole.loadbalancer.server.port=8080"
+          networks:
+            - traefik_public
+
+# vim: ft=yaml.ansible:

@@ -1,0 +1,6 @@
+dependencies:
+  - traefik
+  - mqtt_network
+  - mail
+
+# vim: ft=yaml.ansible:

@@ -1,0 +1,60 @@
+---
+# tasks file for zigbee
+
+- name: data directory
+  file:
+    path: "{{ zigbee2mqtt_data_directory }}"
+    state: directory
+
+- name: configuration
+  template:
+    src: configuration.yaml.j2
+    dest: "{{ zigbee2mqtt_data_directory }}/configuration.yaml"
+    force: yes
+
+- name: device file
+  file:
+    path: "{{ zigbee2mqtt_data_directory }}/devices.yaml"
+    state: touch
+    mode: 0600
+
+- name: group file
+  file:
+    path: "{{ zigbee2mqtt_data_directory }}/groups.yaml"
+    state: touch
+    mode: 0600
+
+- name: compose
+  community.docker.docker_compose_v2:
+    project_name: "{{ zigbee2mqtt_project_name }}"
+    pull: "{{ 'always' if 'upgrade' in ansible_run_tags else 'missing' }}"
+    definition:
+      networks: 
+        mqtt:
+          external: true
+        traefik_public:
+          external: true
+      services:
+        zigbee2mqtt:
+          container_name: "{{ zigbee2mqtt_container_name }}"
+          image: "{{ zigbee2mqtt_container_image }}"
+          restart: "{{ zigbee2mqtt_restart_policy }}"
+          environment:
+            - "TZ={{ timezone }}"
+          volumes:
+            - "{{ zigbee2mqtt_data_directory }}:/app/data"
+            - "/run/udev:/run/udev:ro"
+          devices:
+            - "{{ zigbee_device }}"
+          labels:
+            - "traefik.enable={{ zigbee2mqtt_expose }}"
+            - "traefik.http.routers.zigbee2mqtt.tls=true"
+            - "traefik.http.routers.zigbee2mqtt.rule={{ zigbee2mqtt_traefik_rule }}"
+            - "traefik.http.routers.zigbee2mqtt.middlewares=fauth@file"
+            - "traefik.http.services.zigbee2mqtt.loadbalancer.server.port=2233"
+          networks:
+            - traefik_public
+            - mqtt
+          privileged: true
+
+# vim: ft=yaml.ansible:

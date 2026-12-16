@@ -1,0 +1,198 @@
+---
+# tasks file for traefik
+- name: traefik
+  when: "'nodeps' not in ansible_run_tags"
+  block:
+    - name: controller dependencies
+      apt:
+        name:
+          - python3-passlib     # bcrypt hashing for the tinyauth users config
+          - qrencode            # scannable totp qr codes at the end of the run
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+      delegate_to: localhost
+      become: true
+
+    - name: network
+      docker_network:
+        name: traefik_public
+        attachable: yes
+        driver: overlay
+        ipam_config:
+          - subnet: "{{ traefik_public_subnet }}"
+            gateway: "{{ traefik_public_gateway }}"
+            iprange: "{{ traefik_public_iprange }}"
+        state: present
+        internal: false
+
+    - name: resolve forward auth users
+      set_fact:
+        forward_auth_resolved: >-
+          {{ forward_auth_resolved | default([]) + [{
+                'username': item.username,
+                'password': item.password,
+                'totp_secret': item.totp_secret | default(lookup('password', 'credentials/forward-auth/' ~ item.username ~ '_totp_secret chars=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567 length=32'))
+              }] }}
+      loop: "{{ forward_auth_users }}"
+      no_log: true
+
+    - name: tinyauth data directory
+      file:
+        path: "{{ tinyauth_data_directory }}"
+        state: directory
+
+    - name: rules directory
+      file:
+        path: "{{ traefik_data_directory }}/rules.d"
+        state: directory
+
+    - name: acme.json file
+      file:
+        path: "{{ traefik_data_directory }}/acme.json"
+        state: touch
+        mode: 0600
+
+    - name: traefik config file
+      template:
+        src: traefik.yaml.j2
+        dest: "{{ traefik_data_directory }}/traefik.yaml"
+
+    - name: traefik middlewares config file
+      template:
+        src: middlewares.yaml.j2
+        dest: "{{ traefik_data_directory }}/rules.d/middlewares.yaml"
+
+    - name: tinyauth login route config file
+      template:
+        src: tinyauth.yaml.j2
+        dest: "{{ traefik_data_directory }}/rules.d/tinyauth.yaml"
+
+    - name: tinyauth config file
+      template:
+        src: tinyauth-config.yaml.j2
+        dest: "{{ tinyauth_data_directory }}/config.yaml"
+      notify: restart tinyauth
+      no_log: true
+
+    - name: traefik default certificate config file
+      template:
+        src: default_cert.yaml.j2
+        dest: "{{ traefik_data_directory }}/rules.d/default_cert.yaml"
+
+    - name: remove extra routes directory
+      file:
+        path: "{{ traefik_data_directory }}/rules.d/extra_routes"
+        state: absent
+      tags:
+        - extra_routes
+
+    - name: create extra routes directory
+      file:
+        path: "{{ traefik_data_directory }}/rules.d/extra_routes"
+        state: directory
+      tags:
+        - extra_routes
+
+    - name: extra routes
+      template:
+        src: extra_route.yaml.j2
+        dest: "{{ traefik_data_directory }}/rules.d/{{ item.key }}.yaml"
+        lstrip_blocks: true
+      loop: "{{ extra_routes | dict2items }}"
+      tags:
+        - extra_routes
+
+    - name: compose
+      community.docker.docker_compose_v2:
+        project_name: "{{ traefik_project_name }}"
+        pull: "{{ 'always' if 'upgrade' in ansible_run_tags else 'missing' }}"
+        definition:
+          networks:
+            traefik_public:
+              external: true
+            traefik_internal:
+              name: traefik_internal
+              driver: overlay
+              internal: true
+              attachable: true
+          services:
+            # duckdns:
+            #   container_name: "{{ duckdns_container_name }}"
+            #   image: "{{ duckdns_container_image }}"
+            #   restart: "{{ duckdns_restart_policy }}"
+            #   environment:
+            #     - "TZ={{ timezone }}"
+            #     - "SUBDOMAINS={{ domain }}"
+            #     - "LOG_FILE=false"
+            #     - "TOKEN={{ duckdns_token }}"
+            #   networks:
+            #     - traefik_public
+            tinyauth:
+              container_name: "{{ tinyauth_container_name }}"
+              image: "{{ tinyauth_container_image }}"
+              restart: "{{ tinyauth_restart_policy }}"
+              environment:
+                - "TINYAUTH_CONFIGFILE=/data/config.yaml"
+              volumes:
+                - "{{ tinyauth_data_directory }}:/data"
+              networks:
+                - traefik_internal
+            traefik:
+              container_name: "{{ traefik_container_name }}"
+              image: "{{ traefik_container_image }}"
+              restart: "{{ traefik_restart_policy }}"
+              environment:
+                - "TZ={{ timezone }}"
+                - "DUCKDNS_TOKEN={{ duckdns_token }}"
+                - "IPV64_API_KEY={{ ipv64_api_key }}"
+              ports:
+                - "80:80"
+                - "443:443"
+              volumes:
+                - "{{ docker_socket_path }}:/var/run/docker.sock:ro"
+                - "{{ traefik_data_directory }}/acme.json:/acme.json"
+                - "{{ traefik_data_directory }}/rules.d:/rules.d"
+                - "{{ traefik_data_directory }}/traefik.yaml:/traefik.yaml"
+              labels:
+                - "traefik.enable={{ traefik_expose }}"
+                - "traefik.http.routers.traefik.tls=true"
+                - "traefik.http.routers.traefik.rule=Host(`traefik.{{ domain }}`)"
+                - "traefik.http.routers.traefik.middlewares=fauth@file"
+                - "traefik.http.services.traefik.loadbalancer.server.port=8080"
+              networks:
+                - traefik_internal
+                - traefik_public
+              extra_hosts:
+                "host.docker.internal": "{{ host_ip }}"
+
+    - name: totp qr codes
+      command: >-
+        qrencode -t utf8 -m 2
+        "otpauth://totp/{{ item.username }}?secret={{ item.totp_secret }}&issuer={{ domain }}"
+      delegate_to: localhost
+      become: false
+      register: totp_qr
+      changed_when: false
+      failed_when: false
+      loop: "{{ forward_auth_resolved }}"
+      loop_control:
+        label: "{{ item.username }}"
+
+    - name: enqueue totp enrollment notes
+      set_fact:
+        run_notes: >-
+          {{ run_notes | default([])
+             + ['=== TOTP enrollment for ' ~ item.0.username ~ ' ===',
+                'Setup key (manual entry): ' ~ item.0.totp_secret,
+                'otpauth://totp/' ~ item.0.username ~ '?secret=' ~ item.0.totp_secret ~ '&issuer=' ~ domain,
+                'The key is stable - rescan only if you deliberately rotate it.']
+             + (item.1.stdout_lines | default([])
+                if (item.1.rc | default(1)) == 0
+                else ['(qrencode is not installed on this machine - install it to print a scannable qr code here)']) }}
+      loop: "{{ forward_auth_resolved | zip(totp_qr.results) | list }}"
+      loop_control:
+        label: "{{ item.0.username }}"
+      no_log: true
+
+# vim: ft=yaml.ansible:

@@ -1,0 +1,27 @@
+---
+# tasks file for piper
+
+- name: data directory
+  file:
+    path: "{{ piper_data_directory }}"
+    state: directory
+
+- name: compose
+  community.docker.docker_compose_v2:
+    project_name: "{{ piper_project_name }}"
+    pull: "{{ 'always' if 'upgrade' in ansible_run_tags else 'missing' }}"
+    definition:
+      services:
+        piper:
+          container_name: "{{ piper_container_name }}"
+          image: "{{ piper_container_image }}"
+          restart: "{{ piper_restart_policy }}"
+          command: "--voice {{ piper_voice_model }}"
+          environment:
+            - "TZ={{ timezone }}"
+          volumes:
+            - "{{ piper_data_directory }}:/data"
+          ports:
+            - "{{ piper_host_port }}:10200/tcp"
+
+# vim: ft=yaml.ansible:

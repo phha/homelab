@@ -1,0 +1,33 @@
+---
+# tasks file for homeassistant
+
+- name: data directory
+  file:
+    path: "{{ homeassistant_data_directory }}"
+    state: directory
+
+- name: compose
+  community.docker.docker_compose_v2:
+    project_name: "{{ homeassistant_project_name }}"
+    pull: "{{ 'always' if 'upgrade' in ansible_run_tags else 'missing' }}"
+    definition:
+      services:
+        homeassistant:
+          container_name: "{{ homeassistant_container_name }}"
+          image: "{{ homeassistant_container_image }}"
+          restart: "{{ homeassistant_restart_policy }}"
+          environment:
+            - "TZ={{ timezone }}"
+          volumes:
+            - "{{ homeassistant_data_directory }}:/config"
+            - "{{ media_directory }}/media:/media:ro"
+          labels:
+            - "traefik.enable={{ homeassistant_expose }}"
+            - "traefik.http.routers.homeassistant.tls=true"
+            - "traefik.http.routers.homeassistant.rule={{ homeassistant_traefik_rule }}"
+            - "traefik.http.services.homeassistant.loadbalancer.server.port=8123"
+          network_mode: host
+          extra_hosts:
+            - "host.docker.internal:{{ host_ip }}"
+
+# vim: ft=yaml.ansible:

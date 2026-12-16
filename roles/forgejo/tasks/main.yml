@@ -1,0 +1,94 @@
+---
+# task file for forgejo
+
+- name: directories
+  file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ forgejo_uid }}"
+    group: "{{ forgejo_gid }}"
+  loop:
+    - "{{ forgejo_data_directory }}"
+    - "{{ forgejo_log_directory }}"
+
+- name: compose
+  community.docker.docker_compose_v2:
+    project_name: "{{ forgejo_project_name }}"
+    pull: "{{ 'always' if 'upgrade' in ansible_run_tags else 'missing' }}"
+    definition:
+      networks:
+        traefik_public:
+          external: true
+        mail:
+          external: true
+      services:
+        forgejo:
+          container_name: "{{ forgejo_container_name }}"
+          image: "{{ forgejo_container_image }}"
+          restart: "{{ forgejo_restart_policy }}"
+          environment:
+            - "TZ={{ timezone }}"
+            - "USER_UID={{ forgejo_uid }}"
+            - "USER_GID={{ forgejo_gid }}"
+            # Forgejo configuration via environment variables, see:
+            # https://forgejo.org/docs/v15.0/admin/installation/docker/
+            # (FORGEJO__[SECTION]__[KEY], empty section for top-level keys)
+            - "FORGEJO____APP_NAME={{ forgejo_app_name }}"
+            - "FORGEJO____RUN_MODE={{ forgejo_run_mode }}"
+            - "FORGEJO__server__DOMAIN={{ forgejo_domain }}"
+            - "FORGEJO__server__SSH_DOMAIN={{ forgejo_ssh_domain }}"
+            - "FORGEJO__server__SSH_PORT={{ forgejo_ssh_port }}"
+            - "FORGEJO__server__SSH_LISTEN_PORT={{ forgejo_ssh_port }}"
+            - "FORGEJO__server__ROOT_URL={{ forgejo_root_url }}"
+            - "FORGEJO__server__LFS_START_SERVER={{ forgejo_lfs }}"
+            - "FORGEJO__service__DISABLE_REGISTRATION=\
+              {{ forgejo_disable_registration }}"
+            - "FORGEJO__service__REQUIRE_SIGNIN_VIEW=\
+              {{ forgejo_require_signin }}"
+            - "FORGEJO__database__DB_TYPE=sqlite3"
+            - "FORGEJO__security__INSTALL_LOCK={{ forgejo_install_lock }}"
+            - "FORGEJO__security__SECRET_KEY={{ forgejo_secret_key }}"
+            - "FORGEJO__security__REVERSE_PROXY_TRUSTED_PROXIES=\
+              {{ forgejo_trusted_proxies }}"
+          volumes:
+            - "{{ forgejo_data_directory }}:/data"
+            - "{{ forgejo_log_directory }}:/data/log"
+          ports:
+            - "{{ forgejo_ssh_port }}:{{ forgejo_ssh_port }}"
+          labels:
+            - "traefik.enable={{ forgejo_expose }}"
+            - "traefik.http.routers.forgejo.tls=true"
+            - "traefik.http.routers.forgejo.rule={{ forgejo_traefik_rule }}"
+            - "traefik.http.services.forgejo.loadbalancer.server.port=3000"
+          networks:
+            - traefik_public
+            - mail
+
+- name: wait for forgejo to finish initializing
+  community.docker.docker_container_exec:
+    container: "{{ forgejo_container_name }}"
+    user: git
+    command: forgejo admin user list
+  register: forgejo_user_list
+  until: forgejo_user_list.rc == 0
+  retries: 30
+  delay: 5
+  changed_when: false
+
+- name: create admin user
+  community.docker.docker_container_exec:
+    container: "{{ forgejo_container_name }}"
+    user: git
+    command: >-
+      forgejo admin user create
+      --admin
+      --username {{ forgejo_admin_username }}
+      --email {{ forgejo_admin_email }}
+      --password {{ forgejo_admin_password }}
+      --must-change-password=false
+  when: >-
+    forgejo_user_list.stdout is not
+    search('\\b' ~ forgejo_admin_username ~ '\\b')
+  no_log: true
+
+# vim: ft=yaml.ansible:

@@ -1,0 +1,7 @@
+---
+- hosts: localhost
+  remote_user: root
+  roles:
+    - mqtt
+
+# vim: ft=yaml.ansible:

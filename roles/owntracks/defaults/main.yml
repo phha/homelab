@@ -1,0 +1,12 @@
+---
+# defaults file for otrecorder
+
+owntracks_project_name: "owntracks"
+otrecorder_container_name: otrecorder
+otrecorder_container_image: "owntracks/recorder:latest"
+otrecorder_restart_policy: unless-stopped
+otrecorder_traefik_rule: "Host(`otrecorder.{{ domain }}`)"
+otrecorder_expose: "true"
+owntracks_data_directory: "{{ base_data_directory }}/otrecorder"
+
+# vim: ft=yaml.ansible:

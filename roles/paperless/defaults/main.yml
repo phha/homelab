@@ -1,0 +1,45 @@
+---
+# defaults file for paperless
+
+paperless_project_name: paperless
+paperless_network_name: paperless
+paperless_container_name: paperless
+paperless_container_image: "ghcr.io/paperless-ngx/paperless-ngx:latest"
+paperless_restart_policy: unless-stopped
+paperless_traefik_rule: "Host(`paperless.{{ domain }}`)"
+paperless_expose: "true"
+paperless_data_directory: "{{ base_data_directory }}/paperless/data"
+paperless_media_directory: "{{ base_data_directory }}/paperless/media"
+paperless_consume_directory: "{{ base_data_directory }}/paperless/consume"
+paperless_export_directory: "{{ base_data_directory }}/paperless/export"
+paperless_db_directory: "{{ base_runtime_directory }}/paperless/db"
+paperless_ocr_language: deu
+paperless_ocr_languages: deu eng
+paperless_ocr_threads: "1"
+paperless_allowed_hosts: "https://paperless.{{ domain }}"
+paperless_filename_format: "{{ '{{correspondent}}/{{created_year}}-{{created_month}}-{{created_day}} ({{asn}}) {{title}} [{{tag_list}}]' }}}}"
+paperless_uid: "4815"
+paperless_gid: "4815"
+paperless_postgres_db: paperless
+paperless_postgres_user: paperless
+paperless_postgres_password: "{{ lookup('password', 'credentials/paperless/postgresql_password length=64') }}"
+paperless_secret_key: "{{ lookup('password', 'credentials/paperless/secret-key length=64') }}"
+paperless_superuser_name: admin
+paperless_superuser_password: "{{ lookup('password', 'credentials/paperless/superuser-password length=64') }}"
+paperless_superuser_mail: "{{ email_address }}"
+
+paperless_redis_container_name: paperless_redis
+paperless_redis_container_image: "redis:7"
+paperless_redis_restart_policy: unless-stopped
+
+paperless_postgres_container_name: paperless_postgres
+paperless_postgres_container_image: "postgres:17"
+paperless_postgres_restart_policy: unless-stopped
+
+paperless_export_container_name: paperless_export
+paperless_export_restart_policy: unless-stopped
+paperless_export_sleep: 1d
+paperless_export_uid: "{{ paperless_uid }}"
+paperless_export_gid: "{{ paperless_gid }}"
+
+# vim: ft=yaml.ansible:

@@ -1,0 +1,317 @@
+---
+
+# Example variable file. Copy the entire "inventories-example" folder to
+# "inventory/" and edit as needed.
+# This example file only contains variables that absolutely need to be set or
+# that are common overrides. However ,there are many more variables that are already
+# set to sensible defaults. Should you want to override these variables, you
+# can do so here as well. Please take a look into the defaults folder of the
+# individual roles for available vars.
+
+# Common
+timezone: Europe/Berlin
+base_directory: /srv/docker
+base_data_directory: "{{ base_directory }}/data"
+base_runtime_directory: "{{ base_directory }}/runtime"
+shared_directory: "{{ base_directory }}/shared"
+prune: true
+
+# Backups
+db_backups_enabled: false
+db_backups_directory: /srv/docker/backups/db
+db_backups_cron: "0 21 * * *" # UTC
+duplicati_enabled: false
+duplicati_extra_volumes:
+  - "/home/myuser:/source/myuser:ro"
+  - "{{ media_directory }}/media/books:/source/books:ro"
+  - "{{ paperless_export_directory }}:/source/documents:ro"
+duplicati_password: "{{ lookup('password', 'credentials/duplicati/duplicati_password length=24') }}"
+
+# Restic
+restic_enabled: false
+restic_extra_volumes:
+  - "/home/myuser:/source/myuser:ro"
+  - "{{ media_directory }}/media/books:/source/books:ro"
+  - "{{ paperless_export_directory }}:/source/documents:ro"
+# - "{{ base_data_directory }}/restic/ssh:/root/.ssh:ro"
+# Remote backup target over SSH (sftp). Prepare a directory on the docker host:
+#   mkdir -p "{{ base_data_directory }}/restic/ssh" && chmod 700 "$_"
+#   ssh-keygen -t ed25519 -N "" -C "backrest backup key" -f "{{ base_data_directory }}/restic/ssh/id_ed25519"
+#   ssh-keyscan -H my-remote.example.com > "{{ base_data_directory }}/restic/ssh/known_hosts"
+# Authorize the key on the remote (prompts for the login password once):
+#   ssh-copy-id -i "{{ base_data_directory }}/restic/ssh/id_ed25519.pub" user@my-remote.example.com
+# Then add the repo in the backrest UI as: sftp:user@my-remote.example.com:/path/to/repo
+# (rclone users: mount your config dir at /root/.config/rclone the same way)
+
+# Common Networking
+host_ip: 192.168.0.2
+domain: my-domain.ipv64.de
+email_address: my-email@gmail.com
+ipv64_api_key: "{{ lookup('password', 'credentials/ipv64/api_key length=32') }}"
+# Forward auth (tinyauth). Set username/password directly; the lookups below
+# are only the fallback for example setups. totp_secret is optional: if
+# omitted, it is generated once into credentials/forward-auth/<username>_totp_secret
+# and enrolled via a qr code shown at the end of each traefik run.
+forward_auth_users:
+  - username: my_first_user
+    password: "{{ lookup('password', 'credentials/forward-auth/my_first_user_password length=24') }}"
+  - username: my_second_user
+    password: "{{ lookup('password', 'credentials/forward-auth/my_second_user_password length=24') }}"
+macvlan_subnet: 192.168.2.0/24
+macvlan_range: 192.168.2.240/28
+macvlan_gateway: 192.168.2.1
+macvlan_parent: eno1
+
+# Extra routes
+extra_routes:
+  my-home-router:
+    url: https://192.168.0.1
+    auth: true  # optional default true
+    rule: "Host(`router.{{ domain }}`)"  # optional default <key>.<domain>
+  my-other-web-server:
+    url: http://192.168.2.94:80
+
+# mail
+mail_enabled: false
+mail_relay_host: "[smtp.gmail.com]:587"
+mail_relay_user: "{{ email_address }}"
+mail_relay_password: "{{ lookup('password', 'credentials/mail/mail_relay_password length=24') }}"
+
+# Common Media
+media_directory: /mnt/storage/media_data
+
+# Home Assistant
+homeassistant_enabled: false
+
+# Node-Red
+nodered_enabled: false
+
+# MQTT
+mqtt_enabled: false
+
+# Zigbee
+zigbee_enabled: false
+zigbee_device: /dev/ttyACM0
+
+# Piper
+piper_enabled: false
+piper_voice_model: en-us-lessac-low
+
+# whisper
+whisper_enabled: false
+whisper_model: tiny-int8
+whisper_language: en
+
+# Music Assistant
+musicassistant_enabled: false
+musicassistant_extra_volumes: []
+
+# TVHeadend
+tvheadend_enabled: false
+tvheadend_recordings_directory: /mnt/storage/recordings
+tvheadend_timeshift_directory: /mnt/storage/timeshift
+tvheadend_tvicons_directory: /mnt/storage/tvicons
+tvheadend_uid: "108"
+tvheadend_gid: "112"
+
+# pihole
+pihole_enabled: false
+pihole_password: "{{ lookup('password', 'credentials/pihole/admin_password length=24') }}"
+pihole_extra_hosts:
+  home.router: 192.168.0.1
+  some-host.local: 192.168.0.2
+
+# portainer
+portainer_enabled: false
+portainer_admin_password: "{{ lookup('password', 'credentials/portainer/admin_password length=24') }}"
+
+# calibre_web
+calibre_web_enabled: false
+
+# calibre
+calibre_enabled: false
+
+# paperless-ng
+paperless_enabled: false
+paperless_superuser_name: admin
+paperless_superuser_password: "{{ lookup('password', 'credentials/paperless/superuser-password length=64') }}"
+
+# guacamole
+guacamole_enabled: false
+
+# nextcloud
+nextcloud_enabled: false
+nextcloud_admin_user: admin
+nextcloud_admin_pass: "{{ lookup('password', 'credentials/nextcloud/admin_password length=24') }}"
+nextcloud_storage_directory: /mnt/storage/nextcloud
+nextcloud_extra_volumes:
+  - "/some/dir:/external/Documents"
+  - "{{ tvheadend_recordings_directory }}:/external/recordings:ro"
+  - "{{ media_directory }}/media:/external/media:ro"
+  - "{{ paperless_media_directory }}:/external/paperless:ro"
+  - "{{ shared_directory }}:/external/shared:rw"
+
+# jellyfin
+jellyfin_enabled: false
+jellyfin_devices:
+  - /dev/dri:/dev/dri
+
+# influxdb
+influxdb_enabled: false
+
+# grafana
+grafana_enabled: false
+grafana_plugins: neocat-cal-heatmap-panel,snuids-trafficlights-panel,natel-discrete-panel,natel-plotly-panel
+
+# elkarbackup
+elkarbackup_enabled: false
+elkarbackup_backups_directory: /mnt/storage/elkarbackup
+elkarbackup_extra_volumes:
+  - "{{ media_directory }}/media:/sources/media:ro"
+  - "{{ paperless_export_directory }}:/sources/paperless:ro"
+
+# netdata
+netdata_enabled: false
+
+# Gitea
+gitea_enabled: false
+gitea_app_name: "Gitea: Git with a cup of tea"
+gitea_ssh_port: "1222"
+gitea_lfs: "false"
+gitea_disable_registration: "true"
+gitea_require_signin: "true"
+
+# Forgejo
+forgejo_enabled: false
+# List of subdomains under which Forgejo is reachable. The first entry is
+# the canonical one (used for ROOT_URL/SSH URLs), the rest are aliases.
+forgejo_hosts:
+  - forgejo
+  - git
+forgejo_app_name: "Forgejo: Beyond coding. We forge."
+forgejo_ssh_port: "1222"
+forgejo_lfs: "false"
+forgejo_disable_registration: "true"
+forgejo_require_signin: "true"
+
+# Wireguard
+wireguard_enabled: false
+wireguard_peers: "my_phone,my_notebook"
+
+# Jupyter
+jupyter_enabled: false
+
+# Diun
+diun_enabled: false
+# diun_notifier:
+#   telegram:
+#     token: "abcd:1234"
+#     chatIDs:
+#       - "1337"
+
+# Wallabag
+wallabag_enabled: false
+wallabag_admin_password: "{{ lookup('password', 'credentials/wallabag/admin_password length=24') }}"
+
+# Wallabag Kindle Consumer
+wallabag_kindle_enabled: false
+wallabag_kindle_client_id: "{{ lookup('password', 'credentials/wallbag_kindle/client_id length=24') }}"
+wallabag_kindle_client_secret: "{{ lookup('password', 'credentials/wallbag_kindle/client_secret length=24') }}"
+
+# Firefox
+firefox_enabled: false
+
+# Joplin
+joplin_enabled: false
+
+# ELK stack
+elk_enabled: false
+
+# piknik
+piknik_enabled: false
+
+# webtop
+webtop_enabled: false
+
+# miniflux
+miniflux_enabled: false
+miniflux_admin_username: admin
+miniflux_admin_password: "{{ lookup('password', 'credentials/miniflux/admin_password length=24') }}"
+
+# kinss
+kinss_enabled: false
+
+# Syncthing
+syncthing_enabled: false
+syncthing_uid: "1000"
+syncthing_gid: "1000"
+syncthing_extra_volumes:
+  - "/home/myuser/synced:/config/Sync"
+
+# Mealie
+mealie_enabled: false
+
+# Owntracks
+owntracks_enabled: false
+
+# Roundcube
+roundcube_enabled: false
+roundcube_smtp_server: ""
+roundcube_smtp_port: ""
+roundcube_imap_server: ""
+roundcube_imap_port: ""
+roundcube_plugins: "archive,zipdownload"
+roundcube_composer_plugins: "toteph42/identity_switch:1.1.11,texxasrulez/persistent_login:1.0.2"
+roundcube_max_filesize: "50M"
+roundcube_spelling_dicts: "de,en"
+
+# Immich
+immich_enabled: false
+
+# Kasm
+kasm_enabled: false
+kasm_profiles_directory: "{{ base_data_directory }}/kasm/profiles"
+kasm_extra_volumes: []
+
+# OpenWebUI ollama chat
+chat_enabled: false
+
+# hermes agent
+hermes_enabled: false
+
+# Samba
+samba_enabled: false
+samba_shares_root: "{{ base_directory }}/samba_shares"
+samba_load_homes: true
+samba_netbios_name: "{{ ansible_hostname }}"
+samba_users:
+  - name: myuser
+    password: "{{ lookup('password', 'credentials/samba/myuser_password length=24') }}"
+samba_shares:
+  - name: media
+    comment: Media
+    guest_ok: true
+    browseable: true
+    public: true
+    writable: false
+    path: "{{ media_directory }}/media"
+  - name: recordings
+    comment: TV recordings
+    guest_ok: true
+    browseable: true
+    public: true
+    writable: false
+    path: "{{ tvheadend_recordings_directory }}"
+  - name: dump
+    comment: File dump
+    guest_ok: true
+    browseable: true
+    public: true
+    writable: true
+
+# Defaults
+docker_socket_path: /var/run/docker.sock
+ansible_python_interpreter: /usr/bin/python3
+docker_bridge_ip: 172.18.0.1
+
+# vim: ft=yaml.ansible:

@@ -1,0 +1,38 @@
+---
+# task file for media
+
+- name: user
+  ansible.builtin.user:
+    name: "{{ media_user_name }}"
+    group: "{{ media_group_name }}"
+    create_home: false
+    shell: /bin/false
+    state: present
+  register: media_user
+
+- name: directories
+  file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ media_user.uid }}"
+    group: "{{ media_user.group }}"
+    mode: 0775
+  loop:
+    - "{{ media_directory }}/media/audiobooks"
+    - "{{ media_directory }}/media/books"
+    - "{{ media_directory }}/media/comics"
+    - "{{ media_directory }}/media/magazines"
+    - "{{ media_directory }}/media/movies"
+    - "{{ media_directory }}/media/music"
+    - "{{ media_directory }}/media/series"
+    - "{{ media_directory }}/media/musicvideos"
+    - "{{ media_directory }}/media/plays"
+
+- name: network
+  community.docker.docker_network:
+    name: media
+    driver: overlay
+    internal: true
+    attachable: true
+
+# vim: ft=yaml.ansible:

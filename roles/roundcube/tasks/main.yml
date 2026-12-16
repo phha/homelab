@@ -1,0 +1,50 @@
+---
+# task file for roundcube
+
+- name: data directories
+  file:
+    path: "{{ item }}"
+    state: directory
+  loop:
+    - "{{ roundcube_data_directory }}/db"
+    - "{{ roundcube_data_directory }}/config"
+    - "{{ roundcube_runtime_directory }}/html"
+
+- name: compose
+  community.docker.docker_compose_v2:
+    project_name: "{{ roundcube_project_name }}"
+    pull: "{{ 'always' if 'upgrade' in ansible_run_tags else 'missing' }}"
+    definition:
+      networks:
+        traefik_public:
+          external: true
+      services:
+        roundcube:
+          container_name: "{{ roundcube_container_name }}"
+          image: "{{ roundcube_container_image }}"
+          restart: "{{ roundcube_restart_policy }}"
+          environment:
+            - "TZ={{ timezone }}"
+            - "ROUNDCUBEMAIL_DB_TYPE=sqlite"
+            - "ROUNDCUBEMAIL_PLUGINS={{ roundcube_plugins }}"
+            - "ROUNDCUBEMAIL_COMPOSER_PLUGINS={{ roundcube_composer_plugins }}"
+            - "ROUNDCUBEMAIL_INSTALL_PLUGINS=1"
+            - "ROUNDCUBEMAIL_UPLOAD_MAX_FILESIZE={{ roundcube_max_filesize }}"
+            - "ROUNDCUBEMAIL_ASPELL_DICTS={{ roundcube_spelling_dicts }}"
+            - "ROUNDCUBEMAIL_SMTP_SERVER={{ roundcube_smtp_server }}"
+            - "ROUNDCUBEMAIL_SMTP_PORT={{ roundcube_smtp_port }}"
+            - "ROUNDCUBEMAIL_DEFAULT_HOST={{ roundcube_imap_server }}"
+            - "ROUNDCUBEMAIL_DEFAULT_PORT={{ roundcube_imap_port }}"
+          volumes:
+            - "{{ roundcube_data_directory }}:/var/roundcube"
+            - "{{ roundcube_runtime_directory }}/html:/var/www/html"
+          labels:
+            - "traefik.enable={{ roundcube_expose }}"
+            - "traefik.http.routers.roundcube.tls=true"
+            - "traefik.http.routers.roundcube.rule={{ roundcube_traefik_rule }}"
+            - "traefik.http.routers.roundcube.middlewares=fauth@file"
+            - "traefik.http.services.roundcube.loadbalancer.server.port=80"
+          networks:
+            - traefik_public
+
+# vim: ft=yaml.ansible:

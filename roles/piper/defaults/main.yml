@@ -1,0 +1,12 @@
+---
+# defaults file for piper
+
+piper_project_name: smarthome
+piper_container_name: piper
+piper_container_image: "rhasspy/wyoming-piper"
+piper_restart_policy: unless-stopped
+piper_data_directory: "{{ base_data_directory }}/piper"
+piper_voice_model: en-us-lessac-low
+piper_host_port: 10200
+
+# vim: ft=yaml.ansible:

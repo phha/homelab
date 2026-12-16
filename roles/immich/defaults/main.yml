@@ -1,0 +1,16 @@
+---
+# defaults file for immich
+
+immich_project_name: "immich"
+immich_container_name: immich
+immich_version: release
+immich_container_image: "ghcr.io/immich-app/immich-server:{{ immich_version }}"
+immich_ml_container_image: "ghcr.io/immich-app/immich-machine-learning:{{ immich_version }}"
+immich_restart_policy: unless-stopped
+immich_traefik_rule: "Host(`immich.{{ domain }}`)"
+immich_expose: "true"
+immich_data_directory: "{{ base_data_directory }}/immich"
+immich_runtime_directory: "{{ base_runtime_directory }}/immich"
+immich_db_password: "{{ lookup('password', 'credentials/immich/db_password length=64') }}"
+
+# vim: ft=yaml.ansible:

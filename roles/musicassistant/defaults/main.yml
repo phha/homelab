@@ -1,0 +1,20 @@
+---
+# defaults file for musicassistant
+
+musicassistant_project_name: smarthome
+musicassistant_container_name: musicassistant
+musicassistant_container_image: "ghcr.io/music-assistant/server:latest"
+musicassistant_restart_policy: unless-stopped
+musicassistant_data_directory: "{{ base_data_directory }}/musicassistant/data"
+musicassistant_playlist_directory: "{{ base_data_directory }}/musicassistant/playlist"
+musicassistant_media_directory: "{{ media_directory }}/media/music"
+musicassistant_expose: "true"
+musicassistant_traefik_rule: "Host(`mass.{{ domain }}`)"
+musicassistant_basic_volumes:
+  - "{{ musicassistant_data_directory }}:/data"
+  - "{{ musicassistant_media_directory }}:/media:ro"
+  - "{{ musicassistant_playlist_directory }}:/playlist"
+musicassistant_extra_volumes: []
+musicassistant_all_volumes: "{{ (musicassistant_basic_volumes + musicassistant_extra_volumes) | list }}"
+
+# vim: ft=yaml.ansible:

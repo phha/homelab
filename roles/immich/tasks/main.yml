@@ -1,0 +1,85 @@
+---
+# task file for immich
+
+- name: data directories
+  file:
+    path: "{{ item }}"
+    state: directory
+  loop:
+    - "{{ immich_data_directory }}/upload"
+    - "{{ immich_runtime_directory }}/db"
+    - "{{ immich_runtime_directory }}/model-cache"
+
+- name: compose
+  community.docker.docker_compose_v2:
+    project_name: "{{ immich_project_name }}"
+    pull: "{{ 'always' if 'upgrade' in ansible_run_tags else 'missing' }}"
+    definition:
+      networks:
+        traefik_public:
+          external: true
+        immich:
+          name: immich
+          driver: overlay
+          internal: true
+          attachable: true
+      services:
+        immich_server:
+          container_name: "immich_server"
+          image: "{{ immich_container_image }}"
+          restart: "{{ immich_restart_policy }}"
+          environment:
+            - "TZ={{ timezone }}"
+            - "DB_PASSWORD={{ immich_db_password }}"
+            - "DB_USERNAME=immich"
+            - "DB_DATABASE_NAME=immich"
+            - "DB_HOSTNAME=immich_database"
+          volumes:
+            - "{{ immich_data_directory }}/upload:/usr/src/app/upload"
+            - "/etc/localtime:/etc/localtime:ro"
+          labels:
+            - "traefik.enable={{ immich_expose }}"
+            - "traefik.http.routers.immich.tls=true"
+            - "traefik.http.routers.immich.rule={{ immich_traefik_rule }}"
+            - "traefik.http.services.immich.loadbalancer.server.port=2283"
+          networks:
+            - traefik_public
+            - immich
+        immich_ml:
+          container_name: "immich_ml"
+          image: "{{ immich_ml_container_image }}"
+          restart: "{{ immich_restart_policy }}"
+          environment:
+            - "TZ={{ timezone }}"
+            - "POSTGRES_PASSWORD={{ immich_db_password }}"
+            - "POSTGRES_USER=immich"
+            - "POSTGRES_DB=immich_database"
+          volumes:
+            - "{{ immich_runtime_directory }}/model-cache:/cache"
+            - "/etc/localtime:/etc/localtime:ro"
+          networks:
+            - immich
+        redis:
+          container_name: "immich_redis"
+          image: "docker.io/valkey/valkey:8-bookworm@sha256:42cba146593a5ea9a622002c1b7cba5da7be248650cbb64ecb9c6c33d29794b1"
+          restart: "{{ immich_restart_policy }}"
+          healthcheck:
+            test: "redis-cli ping || exit 1"
+          networks:
+            - immich
+        immich_database:
+          container_name: "immich_database"
+          # image: "docker.io/tensorchord/pgvecto-rs:pg14-v0.2.0@sha256:739cdd626151ff1f796dc95a6591b55a714f341c737e27f045019ceabf8e8c52"
+          image: "ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0"
+          environment:
+            - "POSTGRES_PASSWORD={{ immich_db_password }}"
+            - "POSTGRES_USER=immich"
+            - "POSTGRES_DB=immich"
+            - "POSTGRES_INITDB_ARGS='--data-checksums'"
+          volumes:
+            - "{{ immich_runtime_directory }}/db:/var/lib/postgresql/data"
+          # command: "postgres -c shared_preload_libraries=vectors.so -c 'search_path=\"$$user\", public, vectors' -c logging_collector=on -c max_wal_size=2GB -c shared_buffers=512MB -c wal_compression=on"
+          networks:
+            - immich
+
+# vim: ft=yaml.ansible:

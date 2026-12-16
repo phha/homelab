@@ -1,0 +1,24 @@
+# Tinyauth reads config.yaml only at startup; changes are applied by the
+# "restart tinyauth" handler. Bcrypt hashes are written verbatim: unlike
+# compose environment values, mounted file content is not interpolated, so
+# no $$ escaping is required.
+appUrl: https://tinyauth.{{ domain }}
+
+# Sessions (and the signing key) live in SQLite; the default path
+# (./tinyauth.db) is outside the mounted /data and would not survive a
+# container recreation.
+database:
+  path: /data/tinyauth.db
+
+# No docker socket is mounted, so label-based ACLs are disabled.
+labelProvider: none
+
+auth:
+  secureCookie: {{ tinyauth_secure_cookie | lower }}
+  sessionExpiry: {{ tinyauth_session_expiry }}
+  users:
+{% for u in forward_auth_resolved %}
+    - "{{ u.username }}:{{ u.password | password_hash('bcrypt') }}:{{ u.totp_secret }}"
+{% endfor %}
+
+# vim: set ft=yaml shiftwidth=2:

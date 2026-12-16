@@ -1,0 +1,17 @@
+---
+# defaults file for roundcube
+
+roundcube_project_name: "roundcube"
+roundcube_container_name: roundcube
+roundcube_container_image: "roundcube/roundcubemail"
+roundcube_restart_policy: unless-stopped
+roundcube_traefik_rule: "Host(`roundcube.{{ domain }}`)"
+roundcube_expose: "true"
+roundcube_data_directory: "{{ base_data_directory }}/roundcube"
+roundcube_runtime_directory: "{{ base_runtime_directory }}/roundcube"
+
+roundcube_plugins: "archive,zipdownload"
+roundcube_max_filesize: "50M"
+roundcube_spelling_dicts: "de,en"
+
+# vim: ft=yaml.ansible:

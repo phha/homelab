@@ -1,0 +1,13 @@
+tls:
+  stores:
+    default:
+      # Wildcard cert as the store-wide default, independent of any router.
+      # Renewed by Traefik; covers every *.{{ domain }} host via store matching.
+      defaultGeneratedCert:
+        resolver: letsencrypt
+        domain:
+          main: "{{ domain }}"
+          sans:
+            - "*.{{ domain }}"
+
+# vim: set ft=yaml shiftwidth=2:

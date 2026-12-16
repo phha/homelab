@@ -1,0 +1,7 @@
+---
+- hosts: localhost
+  remote_user: root
+  roles:
+    - tvheadend
+
+# vim: ft=yaml.ansible:

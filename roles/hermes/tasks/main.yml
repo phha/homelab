@@ -1,0 +1,47 @@
+---
+# task file for hermes
+
+- name: home directory
+  file:
+    path: "{{ hermes_home_directory }}"
+    state: directory
+    owner: "{{ hermes_uid }}"
+    group: "{{ hermes_gid }}"
+
+- name: library directory
+  file:
+    path: "{{ hermes_library_directory }}"
+    state: directory
+    owner: "{{ hermes_uid }}"
+    group: "{{ hermes_gid }}"
+
+- name: compose
+  community.docker.docker_compose_v2:
+    project_name: "{{ hermes_project_name }}"
+    pull: "{{ 'always' if 'upgrade' in ansible_run_tags else 'missing' }}"
+    definition:
+      networks:
+        traefik_public:
+          external: true
+      services:
+        hermes:
+          container_name: "{{ hermes_container_name }}"
+          image: "{{ hermes_container_image }}"
+          restart: "{{ hermes_restart_policy }}"
+          shm_size: "{{ hermes_shm_size }}"
+          environment:
+            - "TZ={{ hermes_timezone }}"
+            - "HERMES_UID={{ hermes_uid }}"
+            - "HERMES_GID={{ hermes_gid }}"
+          volumes: "{{ hermes_all_volumes }}"
+          labels:
+            - "traefik.enable={{ hermes_expose }}"
+            - "traefik.http.routers.hermes.tls=true"
+            - "traefik.http.routers.hermes.rule={{ hermes_traefik_rule }}"
+            - "traefik.http.routers.hermes.middlewares=fauth@file"
+            - "traefik.http.services.hermes.loadbalancer.server.port=9120"
+          networks:
+            - traefik_public
+          command: ["gateway", "run"]
+
+# vim: ft=yaml.ansible:

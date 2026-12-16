@@ -1,0 +1,13 @@
+---
+# defaults file for whisper
+
+whisper_project_name: smarthome
+whisper_container_name: whisper
+whisper_container_image: "rhasspy/wyoming-whisper"
+whisper_restart_policy: unless-stopped
+whisper_data_directory: "{{ base_data_directory }}/whisper"
+whisper_model: tiny-int8
+whisper_language: en
+whisper_host_port: 10300
+
+# vim: ft=yaml.ansible:

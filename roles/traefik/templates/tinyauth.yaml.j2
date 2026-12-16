@@ -1,0 +1,17 @@
+http:
+  routers:
+    tinyauth:
+      rule: Host(`tinyauth.{{ domain }}`)
+      service: tinyauth
+      # No fauth middleware here on purpose: the login page must be
+      # reachable without a session (would loop otherwise). TLS via the
+      # store-wide wildcard default cert, like extra routes.
+      tls: {}
+  services:
+    tinyauth:
+      loadBalancer:
+        passHostHeader: true
+        servers:
+          - url: http://{{ tinyauth_container_name }}:3000
+
+# vim: set ft=yaml shiftwidth=2:

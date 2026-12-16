@@ -1,0 +1,17 @@
+http:
+  middlewares:
+    fauth-auth:
+      forwardAuth:
+        address: "http://{{ tinyauth_container_name }}:3000/api/auth/traefik"
+    frame-allow:
+      headers:
+        customFrameOptionsValue: "allow-from https://{{ domain }}"
+        customResponseHeaders:
+          contentSecurityPolicy: "frame ancestors https://*.{{ domain }}"
+    fauth:
+      chain:
+        middlewares:
+          - frame-allow
+          - fauth-auth
+
+# vim: set ft=yaml shiftwidth=2:

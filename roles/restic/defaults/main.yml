@@ -1,0 +1,25 @@
+---
+restic_project_name: restic
+restic_container_name: restic
+restic_container_image: ghcr.io/garethgeorge/backrest:latest
+restic_restart_policy: unless-stopped
+restic_hostname: backrest
+restic_expose: "true"
+restic_traefik_rule: "Host(`restic.{{ domain }}`)"
+restic_data_directory: "{{ base_data_directory }}/restic/data"
+restic_config_directory: "{{ base_data_directory }}/restic/config"
+restic_cache_directory: "{{ base_runtime_directory }}/restic/cache"
+restic_restore_directory: "{{ base_runtime_directory }}/restic/restore"
+restic_temporary_directory: "{{ base_runtime_directory }}/restic/tmp"
+restic_extra_volumes: []
+restic_basic_volumes:
+  - "{{ restic_data_directory }}:/data"
+  - "{{ restic_config_directory }}:/config"
+  - "{{ restic_cache_directory }}:/cache"
+  - "{{ restic_restore_directory }}:/restore"
+  - "{{ restic_temporary_directory }}:/tmp"
+  - "{{ base_data_directory }}:/userdata/docker/data:ro"
+  - "{{ db_backups_directory }}:/userdata/docker/db:ro"
+restic_all_volumes: "{{ (restic_basic_volumes + restic_extra_volumes) | list }}"
+
+# vim: ft=yaml.ansible:

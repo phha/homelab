@@ -1,0 +1,12 @@
+---
+# defaults file for chat
+
+chat_project_name: "chat"
+chat_container_name: chat
+chat_container_image: "ghcr.io/open-webui/open-webui:ollama"
+chat_restart_policy: unless-stopped
+chat_traefik_rule: "Host(`chat.{{ domain }}`)"
+chat_expose: "true"
+chat_data_directory: "{{ base_data_directory }}/chat"
+
+# vim: ft=yaml.ansible:

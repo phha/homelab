@@ -1,0 +1,9 @@
+---
+# handlers file for traefik
+- name: restart tinyauth
+  # The tinyauth config file is read at startup. Mounting an updated file
+  # does not trigger a compose recreate (the compose definition is static),
+  # so a changed template restarts the container via the docker CLI.
+  command: docker restart {{ tinyauth_container_name }}
+
+# vim: ft=yaml.ansible:

@@ -1,0 +1,7 @@
+---
+- hosts: localhost
+  remote_user: root
+  roles:
+    - homeassistant
+
+# vim: ft=yaml.ansible:

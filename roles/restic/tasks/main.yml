@@ -1,0 +1,45 @@
+---
+# task file for restic
+
+- name: directories
+  file:
+    path: "{{ item }}"
+    state: directory
+  loop:
+    - "{{ restic_data_directory }}"
+    - "{{ restic_config_directory }}"
+    - "{{ restic_cache_directory }}"
+    - "{{ restic_restore_directory }}"
+    - "{{ restic_temporary_directory }}"
+
+- name: compose
+  community.docker.docker_compose_v2:
+    project_name: "{{ restic_project_name }}"
+    pull: "{{ 'always' if 'upgrade' in ansible_run_tags else 'missing' }}"
+    definition:
+      networks:
+        traefik_public:
+          external: true
+      services:
+        restic:
+          container_name: "{{ restic_container_name }}"
+          image: "{{ restic_container_image }}"
+          hostname: "{{ restic_hostname }}"
+          restart: "{{ restic_restart_policy }}"
+          environment:
+            - "TZ={{ timezone }}"
+            - "BACKREST_DATA=/data"
+            - "BACKREST_CONFIG=/config/config.json"
+            - "XDG_CACHE_HOME=/cache"
+            - "TMPDIR=/tmp"
+          volumes: "{{ restic_all_volumes }}"
+          labels:
+            - "traefik.enable={{ restic_expose }}"
+            - "traefik.http.routers.restic.tls=true"
+            - "traefik.http.routers.restic.rule={{ restic_traefik_rule }}"
+            - "traefik.http.routers.restic.middlewares=fauth@file"
+            - "traefik.http.services.restic.loadbalancer.server.port=9898"
+          networks:
+            - traefik_public
+
+# vim: ft=yaml.ansible:

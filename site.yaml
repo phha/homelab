@@ -1,0 +1,240 @@
+---
+
+- hosts: all
+  become: true
+  environment:
+    DOCKER_TIMEOUT: "600"
+    DOCKER_CLIENT_TIMEOUT: "600"
+    COMPOSE_HTTP_TIMEOUT: "600"
+  roles:
+    - role: traefik
+      tags:
+        - traefik
+      when: "'traefik' in ansible_run_tags"
+    - role: homeassistant
+      tags:
+        - homeassistant
+        - smarthome
+      when: (homeassistant_enabled | default(False))
+    - role: mqtt
+      tags:
+        - mqtt
+        - smarthome
+      when: (mqtt_enabled | default(False))
+    - role: zigbee
+      tags:
+        - zigbee
+        - smarthome
+      when: (zigbee_enabled | default(False))
+    - role: piper
+      tags:
+        - piper
+        - smarthome
+      when: (piper_enabled | default(False))
+    - role: whisper
+      tags:
+        - whisper
+        - smarthome
+      when: (whisper_enabled | default(False))
+    - role: musicassistant
+      tags:
+        - musicassistant
+        - smarthome
+      when: (musicassistant_enabled | default(False))
+    - role: tvheadend
+      tags:
+        - media
+        - tvheadend
+      when: (tvheadend_enabled | default(False))
+    - role: pihole
+      tags:
+        - pihole
+      when: (pihole_enabled | default(False))
+    - role: portainer
+      tags:
+        - portainer
+      when: (portainer_enabled | default(False))
+    - role: calibre
+      tags:
+        - calibre
+        - media
+        - books
+      when: (calibre_enabled | default(False))
+    - role: calibre_web
+      tags:
+        - calibre_web
+        - media
+        - books
+      when: (calibre_web_enabled | default(False))
+    - role: paperless
+      tags:
+        - paperless
+        - productivity
+      when: (paperless_enabled | default(False))
+    - role: nodered
+      tags:
+        - nodered
+        - productivity
+        - smarthome
+      when: (nodered_enabled | default(False))
+    - role: guacamole
+      tags:
+        - guacamole
+        - productivity
+      when: (guacamole_enabled | default(False))
+    - role: nextcloud
+      tags:
+        - nextcloud
+        - productivity
+      when: (nextcloud_enabled | default(False))
+    - role: jellyfin
+      tags:
+        - jellyfin
+        - media
+      when: (jellyfin_enabled | default(False))
+    - role: influxdb
+      tags:
+        - influxdb
+        - graphing
+        - smarthome
+      when: (influxdb_enabled | default(False))
+    - role: grafana
+      tags:
+        - grafana
+        - graphing
+        - smarthome
+      when: (grafana_enabled | default(False))
+    - role: elkarbackup
+      tags:
+        - elkarbackup
+        - backup
+      when: (elkarbackup_enabled | default(False))
+    - role: netdata
+      tags:
+        - netdata
+      when: (netdata_enabled | default(False))
+    - role: duplicati
+      tags:
+        - duplicati
+      when: (duplicati_enabled | default(False))
+    - role: restic
+      tags:
+        - restic
+      when: (restic_enabled | default(False))
+    - role: gitea
+      tags:
+        - gitea
+      when: (gitea_enabled | default(False))
+    - role: forgejo
+      tags:
+        - forgejo
+      when: (forgejo_enabled | default(False))
+    - role: wireguard
+      tags:
+        - wireguard
+      when: (wireguard_enabled | default(False))
+    - role: samba
+      tags:
+        - samba
+      when: (samba_enabled | default(False))
+    - role: jupyter
+      tags:
+        - jupyter
+      when: (jupyter_enabled | default(False))
+    - role: diun
+      tags:
+        - diun
+      when: (diun_enabled | default(False))
+    - role: wallabag
+      tags:
+        - wallabag
+      when: (wallabag_enabled | default(False))
+    - role: wallabag_kindle
+      tags:
+        - wallabag_kindle
+      when: (wallabag_kindle_enabled | default(False))
+    - role: firefox
+      tags:
+        - firefox
+      when: (firefox_enabled | default(False))
+    - role: joplin
+      tags:
+        - joplin
+      when: (joplin_enabled | default(False))
+    - role: elk
+      tags:
+        - elk
+      when: (elk_enabled | default(False))
+    - role: syncthing
+      tags:
+        - syncthing
+      when: (syncthing_enabled | default(False))
+    - role: piknik
+      tags:
+        - piknik
+      when: (piknik_enabled | default(False))
+    - role: webtop
+      tags:
+        - webtop
+      when: (webtop_enabled | default(False))
+    - role: miniflux
+      tags:
+        - miniflux
+      when: (miniflux_enabled | default(False))
+    - role: kinss
+      tags:
+        - kinss
+      when: (kinss_enabled | default(False))
+    - role: mealie
+      tags:
+        - mealie
+      when: (mealie_enabled | default(False))
+    - role: mail
+      tags:
+        - mail
+      when: (mail_enabled | default(False))
+    - role: roundcube
+      tags:
+        - roundcube
+      when: (roundcube_enabled | default(False))
+    - role: immich
+      tags:
+        - immich
+      when: (immich_enabled | default(False))
+    - role: kasm
+      tags:
+        - kasm
+      when: (kasm_enabled | default(False))
+    - role: chat
+      tags:
+        - chat
+      when: (chat_enabled | default(False))
+    - role: hermes
+      tags:
+        - hermes
+      when: (hermes_enabled | default(False))
+  tasks:
+    - name: Prune docker stuff
+      tags:
+        - prune
+      community.docker.docker_prune:
+        containers: yes
+        images: yes
+        networks: yes
+        volumes: yes
+        builder_cache: yes
+      when: (prune or 'prune' in ansible_run_tags)
+
+    # Generic end-of-run message queue. Roles append to the run_notes fact
+    # (e.g. the traefik role enqueues TOTP enrollment info). pause is used
+    # instead of debug on purpose: debug json-escapes newlines and would
+    # destroy qr code blocks. The prompt is only displayed when stdin is
+    # an interactive terminal, which is the case for make runs.
+    - name: End of run notes
+      pause:
+        seconds: 1
+        prompt: "{{ run_notes | default([]) | join('\n') }}"
+      when: (run_notes | default([]) | length) > 0
+      tags:
+        - always
+

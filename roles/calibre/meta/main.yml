@@ -1,0 +1,6 @@
+dependencies:
+  - traefik
+  - docker
+  - media
+
+# vim: ft=yaml.ansible:

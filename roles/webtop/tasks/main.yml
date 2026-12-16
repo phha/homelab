@@ -1,0 +1,50 @@
+---
+# task file for webtop
+
+- name: data directory
+  file:
+    path: "{{ webtop_data_directory }}"
+    state: directory
+
+- name: compose
+  community.docker.docker_compose_v2:
+    project_name: "{{ webtop_project_name }}"
+    pull: "{{ 'always' if 'upgrade' in ansible_run_tags else 'missing' }}"
+    definition:
+      networks:
+        traefik_public:
+          external: true
+      services:
+        webtop:
+          container_name: "{{ webtop_container_name }}"
+          image: "{{ webtop_container_image }}"
+          restart: "{{ webtop_restart_policy }}"
+          privileged: "{{ webtop_privileged }}"
+          shm_size: "{{ webtop_shm_size }}"
+          security_opt: "{{ webtop_security_opt }}"
+          environment:
+            - "TZ={{ webtop_timezone }}"
+            - "PUID={{ webtop_uid }}"
+            - "PGID={{ webtop_gid }}"
+            - "SUBFOLDER={{ webtop_subfolder }}"
+            - "CUSTOM_USER={{ webtop_custom_user }}"
+            - "PASSWORD="
+            - "DISABLE_IPV6=true"
+            - "DRINODE={{ webtop_drinode }}"
+            - "DOCKER_MODS=linuxserver/mods:universal-package-install"
+            - "INSTALL_PACKAGES={{ webtop_install_packages | join('|') }}"
+            - "INSTALL_PIP_PACKAGES={{ webtop_install_pip_packages | join('|') }}"
+          volumes:
+            - "{{ webtop_data_directory }}:/config"
+          devices:
+            - "/dev/dri:/dev/dri"
+          labels:
+            - "traefik.enable={{ webtop_expose }}"
+            - "traefik.http.routers.webtop.tls=true"
+            - "traefik.http.routers.webtop.rule={{ webtop_traefik_rule }}"
+            - "traefik.http.routers.webtop.middlewares=fauth@file"
+            - "traefik.http.services.webtop.loadbalancer.server.port=3000"
+          networks:
+            - traefik_public
+
+# vim: ft=yaml.ansible:

@@ -1,0 +1,5 @@
+dependencies:
+  - traefik
+  - influxdb
+
+# vim: ft=yaml.ansible:

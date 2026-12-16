@@ -1,0 +1,5 @@
+---
+- name: bertvv.samba
+  version: v2.7.1
+
+# vim: ft=yaml.ansible:

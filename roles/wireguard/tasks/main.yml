@@ -1,0 +1,39 @@
+---
+
+- name: config directory
+  file:
+    path: "{{ wireguard_config_directory }}"
+    owner: "{{ wireguard_uid }}"
+    group: "{{ wireguard_gid }}"
+    state: directory
+
+- name: compose
+  community.docker.docker_compose_v2:
+    project_name: "{{ wireguard_project_name }}"
+    pull: "{{ 'always' if 'upgrade' in ansible_run_tags else 'missing' }}"
+    definition:
+      services:
+        wireguard:
+          container_name: "{{ wireguard_container_name }}"
+          image: "{{ wireguard_container_image }}"
+          restart: "{{ wireguard_restart_policy }}"
+          environment:
+            - "TZ={{ timezone }}"
+            - "PUID={{ wireguard_uid }}"
+            - "PGID={{ wireguard_gid }}"
+            - "SERVERURL={{ wireguard_url }}"
+            - "SERVERPORT={{ wireguard_port }}"
+            - "PEERS={{ wireguard_peers }}"
+            - "PEERDNS={{ wireguard_peerdns }}"
+            - "INTERNAL_SUBNET={{ wireguard_internal_subnet }}"
+            - "ALLOWEDIPS={{ wireguard_allowed_ips }}"
+          ports:
+            - "{{ wireguard_port }}:51820/udp"
+          volumes:
+            - "{{ wireguard_config_directory }}:/config"
+            - "{{ wireguard_modules_directory }}:/lib/modules"
+          cap_add:
+            - net_admin
+            - sys_module
+
+# vim: ft=yaml.ansible:

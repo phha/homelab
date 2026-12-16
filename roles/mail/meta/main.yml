@@ -1,0 +1,4 @@
+dependencies:
+  - docker
+
+# vim: ft=yaml.ansible:

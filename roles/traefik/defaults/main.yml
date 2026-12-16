@@ -1,0 +1,45 @@
+---
+# defaults file for traefik
+
+traefik_project_name: traefik
+
+duckdns_container_name: duckdns
+duckdns_container_image: "linuxserver/duckdns:latest"
+duckdns_restart_policy: unless-stopped
+
+tinyauth_container_name: tinyauth
+tinyauth_container_image: "ghcr.io/tinyauthapp/tinyauth:v5"
+tinyauth_data_directory: "{{ base_data_directory }}/tinyauth"
+tinyauth_restart_policy: unless-stopped
+tinyauth_session_expiry: 2592000
+tinyauth_secure_cookie: true
+
+# Generic forward auth user list (was boreale_users). Real inventories set
+# username/password directly in the vault-encrypted group_vars; the password
+# lookups below are only the fallback pattern for example setups. totp_secret
+# is optional: if a user does not define one, it is generated exactly once
+# into credentials/forward-auth/<username>_totp_secret when the role runs.
+forward_auth_users:
+  - username: my_first_user
+    password: "{{ lookup('password', 'credentials/forward-auth/my_first_user_password length=24') }}"
+  - username: my_second_user
+    password: "{{ lookup('password', 'credentials/forward-auth/my_second_user_password length=24') }}"
+
+traefik_container_name: traefik
+traefik_container_image: "traefik:latest"
+traefik_data_directory: "{{ base_data_directory }}/traefik"
+traefik_log_level: INFO
+traefik_access_log: false
+traefik_network_name: traefik_public
+traefik_expose: "true"
+traefik_restart_policy: unless-stopped
+
+traefik_public_subnet: 10.0.2.0/24
+traefik_public_gateway: 10.0.2.1
+traefik_public_iprange: 10.0.2.0/26
+
+letsencrypt_email_address: "{{ email_address }}"
+
+extra_routes: {}
+
+# vim: ft=yaml.ansible:

@@ -1,0 +1,7 @@
+---
+- hosts: localhost
+  remote_user: root
+  roles:
+    - zigbee
+
+# vim: ft=yaml.ansible:

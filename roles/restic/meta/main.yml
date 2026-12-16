@@ -1,0 +1,6 @@
+---
+# meta file for restic
+dependencies:
+  - traefik
+
+# vim: ft=yaml.ansible:

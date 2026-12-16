@@ -1,0 +1,27 @@
+---
+# tasks file for whisper
+
+- name: data directory
+  file:
+    path: "{{ whisper_data_directory }}"
+    state: directory
+
+- name: compose
+  community.docker.docker_compose_v2:
+    project_name: "{{ whisper_project_name }}"
+    pull: "{{ 'always' if 'upgrade' in ansible_run_tags else 'missing' }}"
+    definition:
+      services:
+        whisper:
+          container_name: "{{ whisper_container_name }}"
+          image: "{{ whisper_container_image }}"
+          restart: "{{ whisper_restart_policy }}"
+          command: "--model {{ whisper_model }} --language {{ whisper_language }}"
+          environment:
+            - "TZ={{ timezone }}"
+          volumes:
+            - "{{ whisper_data_directory }}:/data"
+          ports:
+            - "{{ whisper_host_port }}:10300/tcp"
+
+# vim: ft=yaml.ansible:

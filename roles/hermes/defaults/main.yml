@@ -1,0 +1,22 @@
+---
+# defaults file for hermes
+
+hermes_project_name: hermes
+hermes_container_name: hermes
+hermes_container_image: "nousresearch/hermes-agent:latest-desktop"
+hermes_restart_policy: unless-stopped
+hermes_shm_size: "1gb"
+hermes_timezone: "{{ timezone }}"
+hermes_uid: "1000"
+hermes_gid: "1000"
+hermes_traefik_rule: "Host(`hermes.{{ domain }}`)"
+hermes_expose: "true"
+hermes_extra_volumes: []
+hermes_home_directory: "{{ base_data_directory }}/hermes/home"
+hermes_library_directory: "{{ base_data_directory }}/hermes/library"
+hermes_basic_volumes:
+  - "{{ hermes_home_directory }}:/opt/data"
+  - "{{ hermes_library_directory }}:/library:ro"
+hermes_all_volumes: "{{ (hermes_basic_volumes + hermes_extra_volumes) | list }}"
+
+# vim: ft=yaml.ansible:

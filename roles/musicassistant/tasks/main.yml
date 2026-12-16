@@ -1,0 +1,31 @@
+---
+# tasks file for music assistant
+
+- name: data directory
+  file:
+    path: "{{ musicassistant_data_directory }}"
+    state: directory
+
+- name: compose
+  community.docker.docker_compose_v2:
+    project_name: "{{ musicassistant_project_name }}"
+    pull: "{{ 'always' if 'upgrade' in ansible_run_tags else 'missing' }}"
+    definition:
+      services:
+        musicassistant:
+          container_name: "{{ musicassistant_container_name }}"
+          image: "{{ musicassistant_container_image }}"
+          restart: "{{ musicassistant_restart_policy }}"
+          environment:
+            - "TZ={{ timezone }}"
+          volumes: "{{ musicassistant_all_volumes }}"
+          labels:
+            - "traefik.enable={{ musicassistant_expose }}"
+            - "traefik.http.routers.musicassistant.tls=true"
+            - "traefik.http.routers.musicassistant.rule={{ musicassistant_traefik_rule }}"
+            - "traefik.http.services.musicassistant.loadbalancer.server.port=8095"
+          network_mode: host
+          extra_hosts:
+            "host.docker.internal": "{{ host_ip }}"
+
+# vim: ft=yaml.ansible:

@@ -1,0 +1,43 @@
+---
+# task file for chat
+
+- name: data directory
+  file:
+    path: "{{ chat_data_directory }}/data"
+    state: directory
+- name: ollama directory
+  file:
+    path: "{{ chat_data_directory }}/ollama"
+    state: directory
+
+- name: compose
+  community.docker.docker_compose_v2:
+    project_name: "{{ chat_project_name }}"
+    pull: "{{ 'always' if 'upgrade' in ansible_run_tags else 'missing' }}"
+    definition:
+      networks:
+        traefik_public:
+          external: true
+      services:
+        chat:
+          container_name: "{{ chat_container_name }}"
+          image: "{{ chat_container_image }}"
+          restart: "{{ chat_restart_policy }}"
+          environment:
+            - "TZ={{ timezone }}"
+          volumes:
+            - "{{ chat_data_directory }}/data:/app/backend/data"
+            - "{{ chat_data_directory }}/ollama:/root/.ollama"
+          labels:
+            - "traefik.enable={{ chat_expose }}"
+            - "traefik.http.routers.chat.tls=true"
+            - "traefik.http.routers.chat.rule={{ chat_traefik_rule }}"
+            - "traefik.http.services.chat.loadbalancer.server.port=8080"
+          networks:
+            - traefik_public
+          ports:
+            - "11434:11434"
+
+# vim: ft=yaml.ansible:
+#
+# docker run -d -p 3000:8080 -v ollama:/root/.ollama -v open-webui:/app/backend/data --name open-webui --restart always ghcr.io/open-webui/open-webui:ollama
